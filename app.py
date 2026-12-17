@@ -261,6 +261,15 @@ if "oyster_results" in st.session_state:
         col_img, col_tbl = st.columns([3, 2])
         with col_img:
             st.image(ann_rgb, use_container_width=True)
+            ok, png_buf = cv2.imencode(".png", cv2.cvtColor(ann_rgb, cv2.COLOR_RGB2BGR))
+            if ok:
+                st.download_button(
+                    "⬇️ Download annotated image (PNG)",
+                    data=png_buf.tobytes(),
+                    file_name=f"{Path(fname).stem}_annotated.png",
+                    mime="image/png",
+                    key=f"img_{fname}",
+                )
         with col_tbl:
             table = [
                 {
