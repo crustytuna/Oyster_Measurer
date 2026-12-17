@@ -254,7 +254,17 @@ if st.button("▶  Run Analysis", type="primary", use_container_width=True):
                 }
                 for j, m in enumerate(meas)
             ]
-            st.dataframe(table, use_container_width=True, hide_index=True)
+            rows_html = "".join(
+                f"<tr><td>{r['#']}</td><td>{r['Length (mm)']}</td><td>{r['Width (mm)']}</td></tr>"
+                for r in table
+            )
+            st.markdown(
+                f"""<table style="width:100%">
+                <thead><tr><th>#</th><th>Length (mm)</th><th>Width (mm)</th></tr></thead>
+                <tbody>{rows_html}</tbody>
+                </table>""",
+                unsafe_allow_html=True,
+            )
             st.caption(f"{len(meas)} oysters detected · {ratio:.2f} px/mm")
 
     # ── Download button ────────────────────────────────────────────────────────
