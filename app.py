@@ -13,6 +13,7 @@ Run:
   streamlit run app.py
 """
 
+import csv
 import io
 import re
 import sys
@@ -230,12 +231,27 @@ if st.button("▶  Run Analysis", type="primary", use_container_width=True):
 
     bar.progress(1.0, text="Done!")
 
-    # ── Results display ────────────────────────────────────────────────────────
+    xlsx_buf = io.BytesIO()
+    wb.save(xlsx_buf)
+
+    # Stash everything needed to render results in session_state so that later
+    # reruns (e.g. clicking a download button) don't wipe the display — only
+    # clicking "Run Analysis" again recomputes this.
+    st.session_state["oyster_results"] = results
+    st.session_state["oyster_xlsx_bytes"] = xlsx_buf.getvalue()
+    st.session_state["oyster_xlsx_name"] = (
+        f"oyster_measurements_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    )
+
+# ── Results display ──────────────────────────────────────────────────────────
+# Rendered from session_state (not inside the button's `if`) so it survives
+# reruns triggered by clicking a download button.
+if "oyster_results" in st.session_state:
     st.divider()
     st.header("Results")
 
     any_detections = False
-    for fname, ann_rgb, meas, ratio in results:
+    for fname, ann_rgb, meas, ratio in st.session_state["oyster_results"]:
         st.subheader(fname)
         if ann_rgb is None or not meas:
             st.warning(f"No oysters detected in {fname}.")
@@ -267,16 +283,24 @@ if st.button("▶  Run Analysis", type="primary", use_container_width=True):
             )
             st.caption(f"{len(meas)} oysters detected · {ratio:.2f} px/mm")
 
-    # ── Download button ────────────────────────────────────────────────────────
+            csv_buf = io.StringIO()
+            writer = csv.DictWriter(csv_buf, fieldnames=["#", "Length (mm)", "Width (mm)"])
+            writer.writeheader()
+            writer.writerows(table)
+            st.download_button(
+                "⬇️ Download this table (CSV)",
+                data=csv_buf.getvalue(),
+                file_name=f"{Path(fname).stem}_measurements.csv",
+                mime="text/csv",
+                key=f"csv_{fname}",
+            )
+
+    # ── XLSX download button ──────────────────────────────────────────────────
     if any_detections:
-        buf = io.BytesIO()
-        wb.save(buf)
-        buf.seek(0)
-        fname_out = f"oyster_measurements_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
         st.download_button(
             label="📥 Download XLSX",
-            data=buf.getvalue(),
-            file_name=fname_out,
+            data=st.session_state["oyster_xlsx_bytes"],
+            file_name=st.session_state["oyster_xlsx_name"],
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             type="primary",
             use_container_width=True,
